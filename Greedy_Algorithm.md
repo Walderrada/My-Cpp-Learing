@@ -33,12 +33,6 @@
 
 ## 代码实现
 ```c
-#include <iostream>
-#include <vector>
-#include <algorithm>
-
-using namespace std;
-
 // 定义活动结构体
 struct Activity {
     int start;
@@ -49,13 +43,6 @@ struct Activity {
 bool cmp(const Activity& a, const Activity& b) {
     return a.finish < b.finish;
 }
-
-int main() {
-    int n = 5; // 假设有 5 个活动
-    vector<Activity> acts = {
-        {1, 4}, {3, 5}, {0, 6}, {5, 7}, {3, 9}, {5, 9}, {6, 10}, {8, 11}, {8, 12}, {2, 14}, {12, 16}
-    };
-    // 注意：此处用 11 个活动的经典样例来演示
 
     // 1. 贪心前置：按结束时间排序
     sort(acts.begin(), acts.end(), cmp);
@@ -71,13 +58,40 @@ int main() {
             last_finish = acts[i].finish; // 更新结束时间
         }
     }
-    cout << "最多可以安排 " << count << " 个活动" << endl;
-    return 0;
-}
 ```
 
 # 最优装载       
+## 问题描述
+一批集装箱共`n`个，要装上载重量为`C`的轮船，第`i`个集装箱的重量为`wi`，装载的总重量不得超过载重量。        
+目标：装入最多数量的集装箱。            
 
+## 算法思路                
+优先选重量最小的。         
+
+## 代码实现
+```c
+sort(w.begin(), w.end());            
+
+int current_weight = 0;            
+int count = 0;            
+
+for (int i = 0; i < n; i++){        
+    if(current_weight + w[i] <= C){        
+        current_weight += w[i];        
+        count++;        
+    }else{
+        break;
+    }
+}
+```
+
+## 贪心选择性质证明            
+反证法：
+1、假设存在一个全局最优解，设为A；        
+2、在A中，如果第一个被选中的元素不是全局最轻的箱子（设为x），而是另一个箱子y；            
+3、因为x是最轻的，用x替换y，总重量依然不会超过C；            
+4、替换后，我们得到一个同样数量、甚至能装更多的最优解；            
+5、因此，必然存在一个包含最轻箱子x的全局最优解，证明了贪心选择成立。           
 
 
 
