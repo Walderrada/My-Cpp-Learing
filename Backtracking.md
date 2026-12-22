@@ -88,19 +88,297 @@ int main() {
 本问题中要求装入集装箱重量最大，贪心失效，该问题本质是子集和问题，属于NP-Hard问题，没有已知的多项式时间精确贪心策略，必须用回溯法或者分支限界法。            
 2. 优化：排序预处理；按重量从大到小排序，重量大的先决策，更早更新bestW，后续限界剪枝更强，大幅提升速度。              
 
-##  符号三角形问题
+#  符号三角形问题            
+## 问题描述            
+第一行有`n`个符号，每个符号为`+`或`-`。如果上面相邻两个符号相同，下面就是`+`，不同就是`-`。一共有`n`行，第1行n个...最后一行1个，总计T = n(n+1)/2个。给定n，问有多少种第一行的排列方式，使得整个三角形中`+`和`-`的数量恰好相等。                    
+
+## 算法思想            
+1、如果总数为奇数，直接无解，返回0。                
+2、将一种解的符号全部取反，可以得到满足条件的另一种解，所以将第一行第一个符号固定为`+`，只搜索剩下`n-1`个位置，最后算出的方案数乘以2就是总方案数。                           
+3、维护当前已经产生的`+`的数量`count`和`-`的数量，如果count>T/2，立即剪枝。       
+4、第一行每确定一个位置，就能推算出以它为底的斜列（注意是斜列），因此不需要等第一行全填完再去算整个三角形，而是边填边算。这也是他区别于普通子集树的地方。                
+
+## 代码实现
+```c
+#include <iostream>
+#include <vector>
+
+using namespace std;
+
+int n;
+int total_symbols;
+int half;
+int count_plus = 0; // 当前已经统计到的 '+' 的数量
+int count_minus = 0; // 当前已经统计到的 '-' 的数量
+int ans = 0; // 方案数
+// p[i][j] 表示三角形第 i 行第 j 列的符号，1为+，0为-
+vector<vector<int>> p;
+
+void backtrack(int t) { // t 表示当前正在决定第一行的第 t 个位置（从 0 开始）
+    // 剪枝：如果某一种符号数量已经超过一半，直接砍掉
+    if (count_plus > half || count_minus > half) return;
+
+    // 第一行全部确定
+    if (t == n) {
+        if (count_plus == half) ans++; // 刚好平分，方案+1
+        return;
+    }
+
+    // 尝试在第一行第 t 个位置放 0(-) 或 1(+)
+    for (int val = 0; val <= 1; val++) {
+        p[0][t] = val;
+        if (val == 1) count_plus++;
+        else count_minus++;
+
+        // 增量推算出整个斜列
+        // 以第一行第 t 个位置为底，向下推导斜列的符号            
+        // r是向下走几层，t-r是该层对应的列号            
+        for (int r = 1; r <= t; r++) {
+            p[r][t - r] = (p[r-1][t-r] == p[r-1][t-r+1]) ? 1 : 0;
+            if (p[r][t-r] == 1) count_plus++;
+            else count_minus++;
+        }
+
+        // 递归处理下一个位置
+        backtrack(t + 1);
+
+        // 回溯恢复现场
+        for (int r = 1; r <= t; r++) {
+            if (p[r][t-r] == 1) count_plus--;
+            else count_minus--;
+        }
+        if (val == 1) count_plus--;
+        else count_minus--;
+    }
+}
+
+int main() {
+    cin >> n;
+    total_symbols = n * (n + 1) / 2;
+    if (total_symbols % 2 == 1) {
+        cout << 0 << endl;
+        return 0;
+    }
+
+    half = total_symbols / 2;
+    p.assign(n, vector<int>(n, 0));
+
+    // 对称性优化：固定第一个符号为 1(+)
+    p[0][0] = 1;
+    count_plus = 1;
+    // 进入回溯时，从位置 1 开始确定第一行
+    backtrack(1);
+    
+    // 因为固定了第一个为 +，对称解数量翻倍
+    cout << ans * 2 << endl;
+
+    return 0;
+}
+```
+
+## 复杂度分析        
+时间：最坏情况遍历子集树O(2^n)。但实际上因为对称性和局部数量剪枝，实际搜素时间远小于2^n.每个节点推算斜列是O(n)，总复杂度为O(n 2^n)    
+空间：需要二维数组存储三角形，O(n^2)。递归深度O(n)                
+
+## 与普通回溯的区别            
+1. 增量构造：不是把第一行填完再验证，而是每填一个就立刻推出下面的一列，尽早剪枝。
+2. 双变量计数剪枝：同时维护`+`和`-`的数量，任何一方超过一半立即剪枝。
+3. 对称性优化：只搜一半，最后乘2。              
 
 
+# n后问题            
+## 问题描述            
+在n×n的棋盘上放置皇后，任何两个皇后不能在同一行或同一列或同一斜线上。求出所有合法的放置方案。            
+
+## 算法思想            
+**解空间结构：排列树**
+每行必须恰好放一个皇后。        
+用一维数组表示解，`x[i]`表示第i行的皇后放置在第`x[i]`列。            
+由于不能同列，所以x数组必须是1-n的一个排列。            
+因此解空间是一棵排列数，叶子节点数n!            
+
+### 剪枝条件
+在`k`行放皇后，列号为`x[k]`。需要与前面已经放好的第`1`到`k-1`行的皇后检查冲突：
+1. 不同列：x[k] != x[i]
+2. 不同对角线：k - i != abs(x[k] - x[i]) 即行差不能等于列差。    
+
+## 代码实现            
+```c
+#include <iostream>
+#include <vector>
+#include <cmath>
+using namespace std;
+
+int n;
+int count_solutions = 0;
+vector<int> x; // x[i] 表示第 i 行的皇后放在哪一列
+
+// 检查在第 k 行放第 col 列是否与前面冲突
+bool check(int k, int col) {
+    for (int i = 1; i < k; i++) {
+        if (x[i] == col) return false; // 同列
+        if (abs(k - i) == abs(col - x[i])) return false; // 同对角线
+    }
+    return true;
+}
+
+void backtrack(int k) {
+    if (k > n) {
+        count_solutions++;
+        // 如果需要输出具体方案，可在这里打印 x[1...n]
+        return;
+    }
+
+    // 枚举第 k 行皇后可以放的列（1 ~ n）
+    for (int col = 1; col <= n; col++) {
+        if (check(k, col)) {
+            x[k] = col;        // 做选择
+            backtrack(k + 1);  // 递归下一行
+            // x[k] 无需清空，因为下一轮会被覆盖
+        }
+    }
+}
+
+int main() {
+    cin >> n;
+    x.assign(n + 1, 0);
+    backtrack(1);
+    cout << "方案总数: " << count_solutions << endl;
+    return 0;
+}
+```
+
+### 代码优化            
+布尔数组打标记法            
+把每次冲突判断的复杂度从O(n)降至O(1)，从而将总复杂度降为O(n!)            
+```c
+int n;
+bool col_used[20];
+bool diag1[40]; // row + col
+bool diag2[40]; // row - col + n
+int ans = 0;
+
+void backtrack(int row) {
+    if (row > n) { ans++; return; }
+
+    for (int col = 1; col <= n; col++) {
+        // 直接查表，O(1)判断
+        if (col_used[col] || diag1[row + col] || diag2[row - col + n])
+            continue;
+
+        // 打标记（做选择）
+        col_used[col] = true;
+        diag1[row + col] = true;
+        diag2[row - col + n] = true;
+
+        backtrack(row + 1);
+
+        // 回溯撤销标记
+        col_used[col] = false;
+        diag1[row + col] = false;
+        diag2[row - col + n] = false;
+    }
+}
+```
+
+## 复杂度分析            
+时间：最坏O(n! * n)，优化后接近O(n!)。实际因为剪枝，远小于n!。
+空间：递归深度n，空间O(n)        
 
 
+# 0-1背包        
+## 算法思想
+**解空间树**：一棵深度为n的子集树。            
+· 左分支：选第i个物品。            
+· 右分支：不选第i个物品。        
+叶子节点一共有2^n个。            
+
+**剪枝函数**：                
+1. 约束函数（左分支）：                
+只有当`当前重量 + 当前物品重量 <= 背包容量W`时，才能走左分支。否则直接砍掉该左子树。            
+2. 限界函数（右分支）：上界估算            
+· 在搜索前把所有物品按性价比降序排序。                    
+· 计算上界bound(i)，从第i个物品开始往后，按顺序尽量装，装不下就切开装，得到乐观上界。
+· 如果`当前价值cv + bound(i+1) <= 当前全局最优bestV`，则说明哪怕后面拿到极限，也超不过已知最优，直接剪掉右子树。               
+
+## 代码实现            
+```c
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+struct Item {
+    int w, v;
+    double ratio;
+};
+
+int n, W;
+vector<Item> items;
+int bestV = 0; // 全局最优解
+
+// 按性价比降序排列
+bool cmp(const Item& a, const Item& b) {
+    return a.ratio > b.ratio;
+}
+
+// 计算从第 i 个物品起的乐观上界
+double bound(int i, int cw, int cv) {
+    double total = cv;
+    int remW = W - cw;
+    while (i < n && items[i].w <= remW) {
+        remW -= items[i].w;
+        total += items[i].v;
+        i++;
+    }
+    if (i < n) { // 装不下的那个切碎装
+        total += (double)remW / items[i].w * items[i].v;
+    }
+    return total;
+}
+
+// 回溯核心
+void backtrack(int i, int cw, int cv) {
+    if (i == n) {
+        bestV = max(bestV, cv);
+        return;
+    }
+
+    // 左分支：选第 i 个物品（约束：不超重）
+    if (cw + items[i].w <= W) {
+        backtrack(i + 1, cw + items[i].w, cv + items[i].v);
+    }
+
+    // 右分支：不选第 i 个物品（限界：上界 > bestV 才值得走）
+    if (bound(i + 1, cw, cv) > bestV) {
+        backtrack(i + 1, cw, cv);
+    }
+}
+
+int main() {
+    cin >> n >> W;
+    items.resize(n);
+    for (int i = 0; i < n; i++) {
+        cin >> items[i].w >> items[i].v;
+        items[i].ratio = (double)items[i].v / items[i].w;
+    }
+
+    sort(items.begin(), items.end(), cmp);
+    backtrack(0, 0, 0);
+
+    cout << "最大价值: " << bestV << endl;
+    return 0;
+}
+```
+
+## 复杂度分析                
+时间：最坏O(2^n)。通过约束和剪枝，实际往往远小于这个数，在随机数据上可能接近线性或平方级。                
+空间：递归栈深度为n，空间O(n)。                
+如果n小，W极大，采用回溯法。只受n限制，不随W爆炸；dp会因为W爆内存超时。
+n大，W适中，选择动态规划。
 
 
-
-
-
-
-
-
+# 最大团问题        
 
 
 
