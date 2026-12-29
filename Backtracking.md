@@ -378,7 +378,111 @@ int main() {
 n大，W适中，选择动态规划。
 
 
-# 最大团问题        
+# 最大团问题                
+## 基础概念                
+团：无向图G = (V,E)中，若顶点子集U满足：U中任意两个不同顶点之间都有边相连，则称U为图的一个团。     
+最大团即为顶点最多的团。            
+
+## 算法思想            
+解空间树：子集树。对每个顶点i，决策只有两种。深度为n，叶子数2^n。                
+
+### 状态变量
+· cn：当前团中顶点数（已选个数）            
+· bestn：目前找到的最大团顶点数        
+· x[i]：当前解向量（是否选顶点i）            
+· best[i]：最优解向量               
+· 判断新顶点是否能加入团：必须与当前团里所有已选点都有边                    
+
+### 剪枝函数                    
+1. 约束函数                
+当考虑顶点i时，若它和当前团中所有顶点都相邻，才允许走左分支。                    
+2. 限界函数                            
+假设当前在子集树第i层，已选`cn`个，剩下`n-i`个顶点还没考虑。                    
+上界 = `cn + (n - i)`。                    
+如果`cn + (n - i) <= bestn`，说明即使把后面所有点都选上，也超不过已知最大团，直接剪枝右分支。                
+
+## 代码实现        
+```c
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int n; // 顶点数
+int a[100][100]; // 邻接矩阵，a[i][j]=1 表示有边
+int cn = 0;      // 当前团大小
+int bestn = 0;   // 当前最优团大小
+vector<int> x;   // 当前解
+vector<int> bestx; // 最优解
+
+// 检查顶点 i 能否加入当前团（与已选点全相连）
+bool canAdd(int i) {
+    for (int j = 1; j < i; j++) {
+        if (x[j] && !a[i][j]) return false;
+    }
+    return true;
+}
+
+void backtrack(int i) {
+    // 到达叶子
+    if (i > n) {
+        if (cn > bestn) {
+            bestn = cn;
+            bestx = x;
+        }
+        return;
+    }
+
+    // 左分支：选顶点 i（先检查约束）
+    if (canAdd(i)) {
+        x[i] = 1;
+        cn++;
+        backtrack(i + 1);
+        cn--;
+        x[i] = 0; // 回溯
+    }
+
+    // 右分支：不选顶点 i（限界剪枝）
+    // 如果 cn + 剩余点数 > bestn 才有必要搜索
+    if (cn + (n - i) > bestn) {
+        x[i] = 0;
+        backtrack(i + 1);
+    }
+}
+
+int main() {
+    n = 5;
+    x.assign(n + 1, 0);
+    bestx.assign(n + 1, 0);
+
+    // 示例图：5个顶点
+    // 边集可自行初始化 a[u][v] = a[v][u] = 1
+    // 这里略去手动建边
+
+    backtrack(1);
+
+    cout << "最大团大小: " << bestn << endl;
+    cout << "最优解顶点: ";
+    for (int i = 1; i <= n; i++) {
+        if (bestx[i]) cout << i << " ";
+    }
+    cout << endl;
+    return 0;
+}
+```
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+# 图的m着色问题                
+# 旅行售货员TSP问题                    
