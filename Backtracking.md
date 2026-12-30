@@ -565,24 +565,86 @@ bestx：最优路径排列
 从第2层开始，依次交换x[t]与后面的候选城市，递归到底；到叶子时，加上从最后一个城市回到起点的边权，若比`bestc`小则更新。        
 
 ### 剪枝函数                
-· 约束函数
+· 约束函数：当前城市`x[t-1]`到候选城市`x[t]`必须存在边（距离不为无穷大）            
+· 限界函数：`cc + 剩余未访问城市的最小出边+回到起点的最小边 >= bestc`则剪枝                
 
+## 代码实现            
+```c
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <climits>
+using namespace std;
 
+const int INF = 1e9;
+int n;
+int G[20][20];   // 邻接矩阵存城市间距离
+int x[20];       // 当前路径
+int bestx[20];   // 最优路径
+int cc = 0;      // 当前路径长度
+int bestc = INF; // 当前最优回路长度
 
+// 交换函数（用于回溯中枚举排列）
+void swap(int &a, int &b) {
+    int t = a; a = b; b = t;
+}
 
+// 回溯核心，t 表示当前正在决定路径中第 t 个位置的城市
+void backtrack(int t) {
+    if (t == n) {
+        // 到达叶子：判断最后一个城市能否回到起点1，并更新最优
+        if (G[x[n]][1] < INF && cc + G[x[n]][1] < bestc) {
+            bestc = cc + G[x[n]][1];
+            for (int i = 1; i <= n; i++) bestx[i] = x[i];
+        }
+        return;
+    } else {
+        // 枚举第 t 个位置可以放置的城市（排列树：与后面位置交换）
+        for (int i = t; i <= n; i++) {
+            // 约束：前一个城市到当前候选城市有路
+            if (G[x[t - 1]][x[i]] < INF) {
+                // 限界：简单下界剪枝（cc + 当前边权 < bestc 才可能更优）
+                if (cc + G[x[t - 1]][x[i]] < bestc) {
+                    swap(x[t], x[i]);
+                    cc += G[x[t - 1]][x[t]];
 
+                    backtrack(t + 1);
 
+                    cc -= G[x[t - 1]][x[t]];
+                    swap(x[t], x[i]); // 回溯恢复排列
+                }
+            }
+        }
+    }
+}
 
+int main() {
+    cin >> n;
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= n; j++) {
+            cin >> G[i][j];
+        }
+    }
+    // 初始化路径为 1,2,...,n
+    for (int i = 1; i <= n; i++) x[i] = i;
+    x[1] = 1;
 
+    backtrack(2); // 从第2个位置开始排
 
+    cout << "最短回路长度: " << bestc << endl;
+    cout << "最优路径: ";
+    for (int i = 1; i <= n; i++) cout << bestx[i] << " ";
+    cout << "1" << endl;
 
+    return 0;
+}
+```
 
-
-
-
-
-
-
-
-
-
+## 复杂度分析                
+· 时间：最坏情况O( (n-1)! )                
+· 空间：递归栈深度n，路径数相等，共O(n^2)或O(n)                
+        
+## 优化                 
+1. 预计算最小出边下界：对每个城市i，计算他的最小出边`minEdge[i]`。在路径中走到第t层时，下界 = `cc + 剩余城市minEdge之和 + minEdge[x[n]]（回到起点）`。如果这个下界>=bestc，直接剪枝。                    
+2. 优先队列分支限界法        
+3. 状态压缩DP：dp[mask][i]表示已访问集合为mask、最后在i城市的最短路径。复杂度为O(n^2 * 2^n)，适合`n <= 20`
